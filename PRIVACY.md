@@ -11,4 +11,4 @@
 **EN** — "DaProd Postiz" is the internal content-scheduling tool of DaProdProduzioni, used only by DaProd members. When a member connects their YouTube channel, the app accesses that channel's data through official Google APIs to schedule and publish DaProd's own videos and Shorts. Data is stored on DaProd's own self-hosted server and is never sold or shared with third parties. Access can be revoked at any time via your Google account security settings or by removing the integration in the app. Contact: dapprod22@gmail.com
 
 ---
-*Ultima actualización / Last updated: 2026-12-11*
+*Ultimo aggiornamento / Last updated: 2026-12-11*
