@@ -154,23 +154,26 @@ class PlayerUiSmokeTest {
   return false
  }
 
- private fun openPlayer(screen: ActivityScenario<PlayerSmokeActivity>) {
-  ready(screen)
-  val expanded = "document.body.classList.contains('expanded') && !document.querySelector('#expanded-player').hidden"
-  // #mini-open expands from a click, so a single pointercancel or a frame lost
-  // by the emulator under load swallows the tap even though hit testing passed.
-  // The same tap passed in parallel jobs of the same run, so retry the physical
-  // tap a few times instead of failing the whole scenario on one lost input.
-  // A player that truly cannot expand still fails below, with the input trace.
+ // A single pointercancel or a frame lost by the emulator under load can
+ // swallow a physical tap even though hit testing passed; the same taps passed
+ // in parallel jobs of the same run. For idempotent "open" actions, retry the
+ // physical tap a few times instead of failing the whole scenario on one lost
+ // input. Never use this for toggles, where a second tap would undo the first.
+ // A control that truly cannot open still fails below, with the input trace.
+ private fun tapUntil(screen: ActivityScenario<PlayerSmokeActivity>, selector: String, message: String, expression: String) {
   repeat(3) {
-   tap(screen, "#mini-open")
-   if (awaitQuiet(screen, expanded, 5000)) {
-    Thread.sleep(400) // Let the production sheet transition settle before hit testing.
-    return
-   }
+   tap(screen, selector)
+   if (awaitQuiet(screen, expression, 5000)) return
    painted(screen)
   }
-  await(screen, "Mini player did not expand", expanded)
+  await(screen, message, expression)
+ }
+
+ private fun openPlayer(screen: ActivityScenario<PlayerSmokeActivity>) {
+  ready(screen)
+  tapUntil(screen, "#mini-open", "Mini player did not expand",
+   "document.body.classList.contains('expanded') && !document.querySelector('#expanded-player').hidden")
+  Thread.sleep(400) // Let the production sheet transition settle before hit testing.
  }
 
  private fun holdEffects(screen: ActivityScenario<PlayerSmokeActivity>, yFraction: Double = .5) {
@@ -225,8 +228,7 @@ class PlayerUiSmokeTest {
  @Test fun directEffectsEntryAndAll22RealThumbnailsWorkInAndroidWebView() {
   ActivityScenario.launch(PlayerSmokeActivity::class.java).use { screen ->
    openPlayer(screen)
-   tap(screen, "#effects-open")
-   await(screen, "Direct effects entry did not open the modal", "document.querySelector('#effects-dialog').open && document.querySelectorAll('[data-preview]').length===22")
+   tapUntil(screen, "#effects-open", "Direct effects entry did not open the modal", "document.querySelector('#effects-dialog').open && document.querySelectorAll('[data-preview]').length===22")
    val ids = JSONArray(js(screen, "Array.from(document.querySelectorAll('[data-preview]'),e=>e.dataset.preview)"))
    val context = InstrumentationRegistry.getInstrumentation().targetContext
    val output = File(context.getExternalFilesDir(null), "effect-previews").apply { mkdirs() }
@@ -251,8 +253,7 @@ class PlayerUiSmokeTest {
  @Test fun settingsDismissOnBackdropAndPlayerFollowsFingerToTheBottom() {
   ActivityScenario.launch(PlayerSmokeActivity::class.java).use { screen ->
    ready(screen)
-   tap(screen, "#settings")
-   await(screen, "Settings did not open", "document.querySelector('#preferences').open")
+   tapUntil(screen, "#settings", "Settings did not open", "document.querySelector('#preferences').open")
    capture(screen, "settings")
    assertEquals("Obsolete volume/intensity controls are still present", "false", js(screen, "!!document.querySelector('#volume,#intensity')"))
    assertEquals("Unexpected movement choices", "[\"Fluido\",\"Risparmio energia\",\"Off\"]", js(screen, "Array.from(document.querySelector('#motion').options,o=>o.text)"))
