@@ -2,6 +2,10 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+ <!-- Android 13+: senza questo permesso la notifica media e i controlli
+      su lock screen possono non comparire. Il permesso runtime viene
+      chiesto al primo play; un rifiuto non blocca la riproduzione. -->
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
  <queries><package android:name="com.dapprod.dapgalleria"/></queries>
  <application>

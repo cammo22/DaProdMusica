@@ -21,6 +21,10 @@ La CI verifica tutti i 47 file audio, seek/pausa/ripresa, un MediaController rea
 
 Servono Android 8+ e ARM64. Da Impostazioni → Aggiornamenti si scaricano le nuove versioni senza aprire il browser; al primo utilizzo Android richiede di autorizzare questa app a installare pacchetti. Su Windows il menu apre la release; l’installer Windows non ha certificato Authenticode.
 
+## Video
+
+La pagina Video raccoglie i video del canale [@DaProdMusica](https://www.youtube.com/@DaProdMusica) con miniatura, data, album e brano collegato: si guardano dentro l'app o su YouTube. YouTube non consente il download diretto del file, quindi il pulsante Scarica apre la pagina ufficiale del video. Il form "Carica un video" prepara e valida il caricamento in locale (titolo, descrizione, tag, visibilità sempre esplicita, pubblicazione programmata); la pubblicazione vera richiede l'accesso OAuth al canale tramite DaProd Postiz, senza credenziali nel codice. Su Android la riproduzione continua a schermo spento e dopo la rimozione dalle recenti, con controlli in notifica e su lock screen; al primo play l'app chiede il permesso notifiche di Android 13+, e un rifiuto non blocca la musica.
+
 ## Audio e karaoke
 
 Il catalogo contiene 47 brani in tre album, con 46 copertine incorporate negli MP3. Il brano senza immagine usa la copertina del suo album. Audio offline incluso nei pacchetti.

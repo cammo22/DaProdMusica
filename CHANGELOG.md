@@ -1,5 +1,19 @@
 # Changelog
 
+## Non rilasciata — Musica a schermo spento e sezione Video
+
+Cammo ha segnalato tre cose: l'app piena di errori, l'integrazione col player Android che non convinceva, e la musica che si spegneva a schermo spento. In più voleva i video dentro l'app: vederli, scaricarli e caricarli. Questa voce raccoglie il lavoro fatto su quei punti; la versione non è stata alzata apposta, perché l'app dichiara 0.6.0 in `package.json`, `tauri.conf.json` e `src/core.js` mentre questo changelog si fermava a 0.4.0: la prossima versione (0.6.1 o 0.7.0) la decide Cammo, e le voci 0.5.0 e 0.6.0 restano da ricostruire dai commit.
+
+- **Schermo spento e background Android**: rimuovere l'app dalle recenti non mette più in pausa la musica che sta suonando; il servizio si chiude solo da fermo. La sessione Media3 ora è registrata nel servizio (`addSession`), così notifica media, lock screen e passaggio in foreground non restano affidati al caso, e i comandi che fanno suonare avviano il servizio con `startForegroundService`.
+- **Permesso notifiche**: aggiunto `POST_NOTIFICATIONS` per Android 13+, chiesto al primo play; un rifiuto non blocca la riproduzione, toglie solo i controlli in notifica.
+- **Player nativo senza ripieghi silenziosi**: il rilevamento Android in WebView guarda user agent, platform, userAgentData e il marcatore `wv`; se su Android il plugin nativo non risponde, l'errore si vede in Diagnostica audio invece di partire col player web che a schermo spento viene sospeso.
+- **Stato coerente tra UI, notifica e widget**: ripetizione e volume vengono salvati, ripristinati e riportati nello stato; la coda di sistema per la ripresa da notifica non è più mescolata a caso e dichiara la sua origine; salvataggi e aggiornamenti widget avvengono sui cambi reali, non a ogni evento del player.
+- **Errori più chiari**: operazioni sconosciute e comandi falliti danno messaggi in italiano col nome del comando, invece di essere ignorati o ridotti a un generico "Errore player".
+- **Sezione Video**: nuova pagina con i 18 video verificati del canale @DaProdMusica (miniature, data, album e brano collegato, note sugli abbinamenti da confermare), visione dentro l'app tramite embed senza cookie, apertura su YouTube e pulsante Scarica che apre la pagina ufficiale del video: YouTube non consente il download diretto del file, quindi non fingiamo un download che violerebbe i suoi termini.
+- **Caricamento video**: form in italiano con scelta del file, titolo, descrizione, tag e visibilità sempre esplicita (non in elenco consigliata per la prova, privato con pubblicazione programmata, pubblico solo con conferma). La bozza si valida e si salva in locale; il caricamento vero richiede l'accesso OAuth al canale tramite DaProd Postiz, e nessuna credenziale sta nel codice.
+- **Sicurezza**: la CSP apre solo i domini YouTube/Google necessari a miniature, embed e API, senza aprire tutto.
+- **Prove**: nuove prove su catalogo video, validazione del caricamento, rilevamento nativo Android e regressioni del background Android. La prova decisiva resta sul telefono: schermo spento per dieci minuti, lock screen, notifica, widget, rimozione dalle recenti, cuffie e Bluetooth.
+
 ## 0.4.0 — Player Android corretto e UI semplificata
 
 - Risolto `Unexpected runtime error` durante la riproduzione: guardia sui buffer PCM vuoti. Il test Android riproduceva il guasto prima della correzione.

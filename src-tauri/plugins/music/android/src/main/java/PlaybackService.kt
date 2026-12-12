@@ -25,6 +25,13 @@ class PlaybackService:MediaSessionService(){
  lateinit var player:ExoPlayer
  private var session:MediaSession?=null
  private var rows=JSONArray()
+ // Origine della coda: "utente" se l'ha scelta l'interfaccia, "sistema" se
+ // l'ha caricata il servizio per la ripresa da notifica/widget. L'interfaccia
+ // la legge da snapshot() e non deve confondere le due cose.
+ var queueOrigin="sistema"
+ private var lastPersistKey=""
+ private var lastPersistAt=0L
+ private var lastWidgetKey=""
  var error:String?=null
  @Volatile var features=JSONObject()
  @Volatile var analysisEnabled=false
@@ -76,12 +83,40 @@ class PlaybackService:MediaSessionService(){
     return com.google.common.util.concurrent.Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(items,player.currentMediaItemIndex.coerceAtLeast(0),player.currentPosition))
    }
   }).build()
+  // Senza addSession la sessione esiste ma il servizio non la pubblica:
+  // notifica media, lock screen e passaggio in foreground restano affidati
+  // al caso. Media3 vuole la sessione registrata nel servizio.
+  session?.let{addSession(it)}
   player.addListener(object:Player.Listener{
-   override fun onEvents(p:Player,events:Player.Events){persist();PlaybackWidget.update(this@PlaybackService)}
+   override fun onEvents(p:Player,events:Player.Events){
+    // onEvents scatta per quasi tutto, anche per cambi che non toccano
+    // stato salvato o widget: scrivere SharedPreferences e ridisegnare il
+    // widget a ogni evento consuma batteria e può far scattare l'UI.
+    // Salviamo solo sui cambi reali, con un minimo di distanza tra salvataggi.
+    val relevant=events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_VOLUME_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_MEDIA_METADATA_CHANGED)
+    if(!relevant)return
+    val key="${p.currentMediaItem?.mediaId}|${p.isPlaying}|${p.playbackState}|${p.repeatMode}|${p.volume}"
+    val now=android.os.SystemClock.elapsedRealtime()
+    if(key!=lastPersistKey||now-lastPersistAt>=2000){lastPersistKey=key;lastPersistAt=now;persist()}
+    if(key!=lastWidgetKey){lastWidgetKey=key;PlaybackWidget.update(this@PlaybackService)}
+   }
    override fun onPlayerError(e:PlaybackException){error=generateSequence(e as Throwable?){it.cause}.joinToString("\n"){"${it.javaClass.simpleName}: ${it.message}"};android.util.Log.e("DaProdPlayback","Playback failed",e)}
   })
   val saved=getSharedPreferences("dap-playback",MODE_PRIVATE)
-  try{val raw=saved.getString("queue",null);val index=saved.getInt("index",0);val position=saved.getLong("position",0);if(raw!=null)setQueue(JSONArray(raw),index,false,position)}catch(_:Exception){}
+  // Leggiamo tutto prima di toccare il player: impostare ripetizione o
+  // volume fa scattare onEvents, che salva lo stato corrente e
+  // sovrascriverebbe la coda salvata prima di averla letta.
+  val savedRaw=saved.getString("queue",null)
+  val savedIndex=saved.getInt("index",0)
+  val savedPosition=saved.getLong("position",0)
+  val savedRepeat=saved.getBoolean("repeat",true)
+  val savedVolume=saved.getFloat("volume",1f).coerceIn(0f,1f)
+  queueOrigin=saved.getString("queueOrigin","sistema")?:"sistema"
+  // Ripetizione e volume devono sopravvivere al riavvio del servizio,
+  // altrimenti UI, notifica e widget ripartono da valori diversi.
+  player.repeatMode=if(savedRepeat)Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+  player.volume=savedVolume
+  try{if(savedRaw!=null)setQueue(JSONArray(savedRaw),savedIndex,false,savedPosition,queueOrigin)}catch(_:Exception){}
   ensureQueue()
   worker.scheduleAtFixedRate({val frame=pending.getAndSet(null);if(analysisEnabled&&frame!=null)analyse(frame)},0,24,TimeUnit.MILLISECONDS)
   main.postDelayed(checkpoint,10000)
@@ -90,11 +125,21 @@ class PlaybackService:MediaSessionService(){
   if(player.mediaItemCount>0)return
   try{val catalog=JSONObject(assets.open("catalog.json").bufferedReader().use{it.readText()});val albums=catalog.getJSONArray("albums");val tracks=ArrayList<JSONObject>()
    for(a in 0 until albums.length()){val album=albums.getJSONObject(a);val list=album.getJSONArray("tracks");for(i in 0 until list.length()){val row=list.getJSONObject(i);row.put("album",album.getString("title"));row.put("albumId",album.getString("id"));tracks.add(row)}}
-   tracks.shuffle();setQueue(JSONArray(tracks),0,false)
+   // Coda di sistema per la ripresa da notifica/widget: ordine del catalogo,
+   // non mescolato a caso. Prima era shuffle casuale e lo stato nativo poteva
+   // divergere da album e coda mostrati in UI senza che nessuno lo sapesse.
+   setQueue(JSONArray(tracks),0,false,0,"sistema")
   }catch(e:Exception){android.util.Log.w("DaProdPlayback","Catalog unavailable",e)}
  }
- override fun onTaskRemoved(rootIntent:Intent?){player.pause();stopSelf()}
- fun setQueue(items:JSONArray,index:Int,play:Boolean=true,position:Long=0){
+ override fun onTaskRemoved(rootIntent:Intent?){
+  // Rimuovere l'app dalle recenti non deve uccidere la musica che sta
+  // suonando: è esattamente lo scenario "schermo spento / background".
+  // Il servizio resta foreground finché il player suona o è pronto a suonare;
+  // si chiude solo da fermo, così non resta un servizio zombie in pausa.
+  if(player.isPlaying||player.playWhenReady){persist();PlaybackWidget.update(this);return}
+  persist();stopSelf()
+ }
+ fun setQueue(items:JSONArray,index:Int,play:Boolean=true,position:Long=0,origin:String="utente"){
   val list=ArrayList<MediaItem>()
   for(i in 0 until items.length()){
    val row=items.getJSONObject(i);val src=row.getString("src")
@@ -104,13 +149,13 @@ class PlaybackService:MediaSessionService(){
    if(art.matches(Regex("artwork/[a-f0-9]+\\.(jpg|png|webp)")))try{metadata.setArtworkData(assets.open(art).use{it.readBytes()},MediaMetadata.PICTURE_TYPE_FRONT_COVER)}catch(_:Exception){}
    list.add(MediaItem.Builder().setMediaId(row.getString("id")).setUri(Uri.parse("asset:///$src")).setMediaMetadata(metadata.build()).build())
   }
-  require(list.isNotEmpty());rows=items;error=null;player.setMediaItems(list,index.coerceIn(0,list.lastIndex),position);player.prepare();player.playWhenReady=play
+  require(list.isNotEmpty());rows=items;queueOrigin=origin;error=null;player.setMediaItems(list,index.coerceIn(0,list.lastIndex),position);player.prepare();player.playWhenReady=play;persist()
  }
  fun snapshot():JSONObject{
   val p=player;val item=p.currentMediaItem
-  return JSONObject().put("native",true).put("id",item?.mediaId?:"").put("index",p.currentMediaItemIndex).put("playing",p.isPlaying).put("position",p.currentPosition/1000.0).put("duration",max(0,p.duration)/1000.0).put("queue",rows).put("features",if(p.isPlaying)features else JSONObject()).put("error",error)
+  return JSONObject().put("native",true).put("id",item?.mediaId?:"").put("index",p.currentMediaItemIndex).put("playing",p.isPlaying).put("position",p.currentPosition/1000.0).put("duration",max(0,p.duration)/1000.0).put("queue",rows).put("queueOrigin",queueOrigin).put("systemQueue",queueOrigin=="sistema").put("repeat",p.repeatMode!=Player.REPEAT_MODE_OFF).put("volume",p.volume.toDouble()).put("features",if(p.isPlaying)features else JSONObject()).put("error",error)
  }
- private fun persist(){if(!::player.isInitialized)return;getSharedPreferences("dap-playback",MODE_PRIVATE).edit().putString("queue",rows.toString()).putInt("index",max(0,player.currentMediaItemIndex)).putLong("position",player.currentPosition).apply()}
+ private fun persist(){if(!::player.isInitialized)return;getSharedPreferences("dap-playback",MODE_PRIVATE).edit().putString("queue",rows.toString()).putInt("index",max(0,player.currentMediaItemIndex)).putLong("position",player.currentPosition).putBoolean("repeat",player.repeatMode!=Player.REPEAT_MODE_OFF).putFloat("volume",player.volume).putString("queueOrigin",queueOrigin).apply()}
  private fun analyse(x:FloatArray){
   // Radix-2 FFT on a worker; audio callback only copies PCM into a bounded mailbox.
   val n=x.size;val re=fftReal;val im=fftImag;for(i in 0 until n){re[i]=x[i]*fftWindow[i];im[i]=0.0}

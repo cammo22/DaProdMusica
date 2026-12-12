@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {AudioEngine} from '../src/audio-engine.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {AudioEngine,detectAndroidNative} from '../src/audio-engine.js';
 class FakeAudio extends EventTarget{constructor(){super();this.paused=true;this.currentTime=0;this.duration=120;this.history=[];}play(){this.paused=false;this.history.push(this.src);this.dispatchEvent(new Event('play'));return Promise.resolve();}pause(){this.paused=true;this.dispatchEvent(new Event('pause'));}}
 globalThis.Audio=FakeAudio;
 const a={id:'a',src:'a.mp3',title:'A'},b={id:'b',src:'b.mp3',title:'B'};
@@ -18,4 +18,24 @@ test('A native poll started before selecting another album cannot overwrite the 
   await engine.setQueue([b]);reply({queue:[a],index:0,playing:false});await polling;
   assert.equal(engine.current.id,'b');assert.equal(engine.playing,true);
  }finally{globalThis.setTimeout=savedTimer;globalThis.document=savedDocument;}
+});
+
+test('Il rilevamento nativo Android usa più segnali e non ripiega in silenzio',()=>{
+ assert.equal(detectAndroidNative({tauri:true,userAgent:'Mozilla/5.0 (Linux; Android 14)'}).native,true);
+ assert.equal(detectAndroidNative({tauri:true,userAgent:'Mozilla/5.0 (Linux; wv) AppleWebKit'}).native,true);
+ assert.equal(detectAndroidNative({tauri:true,userAgent:'Mozilla/5.0',platform:'Linux armv8l',userAgentDataPlatform:'Android'}).native,true);
+ assert.equal(detectAndroidNative({tauri:true,userAgent:'Mozilla/5.0 (Windows NT 10.0)'}).native,false);
+ assert.equal(detectAndroidNative({tauri:false,userAgent:'Mozilla/5.0 (Linux; Android 14)'}).native,false);
+ assert.match(detectAndroidNative({tauri:true,userAgent:'Mozilla/5.0 (Linux; wv)'}).reason,/wv/);
+});
+
+test('Lo stato nativo porta ripetizione, volume e origine della coda in UI',()=>{
+ const engine=new AudioEngine();engine.native=true;
+ engine.apply({queue:[a],index:0,playing:true,repeat:false,volume:.35,queueOrigin:'sistema'});
+ assert.equal(engine.repeat,false);
+ assert.equal(engine.volume,.35);
+ assert.equal(engine.queueOrigin,'sistema');
+ engine.apply({index:0,playing:false,repeat:true,volume:1,queueOrigin:'utente'});
+ assert.equal(engine.repeat,true);
+ assert.equal(engine.queueOrigin,'utente');
 });
