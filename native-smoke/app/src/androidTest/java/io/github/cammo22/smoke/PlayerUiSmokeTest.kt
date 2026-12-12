@@ -145,11 +145,32 @@ class PlayerUiSmokeTest {
   touch(screen, MotionEvent.ACTION_UP, p, down)
  }
 
+ private fun awaitQuiet(screen: ActivityScenario<PlayerSmokeActivity>, expression: String, timeout: Long): Boolean {
+  val deadline = SystemClock.elapsedRealtime() + timeout
+  do {
+   if (js(screen, expression) == "true") return true
+   Thread.sleep(60)
+  } while (SystemClock.elapsedRealtime() < deadline)
+  return false
+ }
+
  private fun openPlayer(screen: ActivityScenario<PlayerSmokeActivity>) {
   ready(screen)
-  tap(screen, "#mini-open")
-  await(screen, "Mini player did not expand", "document.body.classList.contains('expanded') && !document.querySelector('#expanded-player').hidden")
-  Thread.sleep(400) // Let the production sheet transition settle before hit testing.
+  val expanded = "document.body.classList.contains('expanded') && !document.querySelector('#expanded-player').hidden"
+  // #mini-open expands from a click, so a single pointercancel or a frame lost
+  // by the emulator under load swallows the tap even though hit testing passed.
+  // The same tap passed in parallel jobs of the same run, so retry the physical
+  // tap a few times instead of failing the whole scenario on one lost input.
+  // A player that truly cannot expand still fails below, with the input trace.
+  repeat(3) {
+   tap(screen, "#mini-open")
+   if (awaitQuiet(screen, expanded, 5000)) {
+    Thread.sleep(400) // Let the production sheet transition settle before hit testing.
+    return
+   }
+   painted(screen)
+  }
+  await(screen, "Mini player did not expand", expanded)
  }
 
  private fun holdEffects(screen: ActivityScenario<PlayerSmokeActivity>, yFraction: Double = .5) {

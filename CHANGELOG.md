@@ -13,6 +13,7 @@ Cammo ha segnalato tre cose: l'app piena di errori, l'integrazione col player An
 - **Caricamento video**: form in italiano con scelta del file, titolo, descrizione, tag e visibilità sempre esplicita (non in elenco consigliata per la prova, privato con pubblicazione programmata, pubblico solo con conferma). La bozza si valida e si salva in locale; il caricamento vero richiede l'accesso OAuth al canale tramite DaProd Postiz, e nessuna credenziale sta nel codice.
 - **Sicurezza**: la CSP apre solo i domini YouTube/Google necessari a miniature, embed e API, senza aprire tutto.
 - **Prove**: nuove prove su catalogo video, validazione del caricamento, rilevamento nativo Android e regressioni del background Android. La prova decisiva resta sul telefono: schermo spento per dieci minuti, lock screen, notifica, widget, rimozione dalle recenti, cuffie e Bluetooth.
+- **Prova UI Android più robusta**: la run di release ha mostrato che un singolo tocco fisico perso dall'emulatore (`pointercancel` o frame saltato) faceva fallire l'espansione del mini player a intermittenza, in job diversi della stessa run. Il test ora riprova il tocco fisico fino a tre volte prima di dichiarare il fallimento, conservando la traccia di input: un player che davvero non si espande continua a far fallire la prova.
 
 ## 0.4.0 — Player Android corretto e UI semplificata
 
