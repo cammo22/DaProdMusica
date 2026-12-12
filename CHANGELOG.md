@@ -1,8 +1,8 @@
 # Changelog
 
-## Non rilasciata — Musica a schermo spento e sezione Video
+## 0.7.0 — Musica a schermo spento e sezione Video (2026-12-12)
 
-Cammo ha segnalato tre cose: l'app piena di errori, l'integrazione col player Android che non convinceva, e la musica che si spegneva a schermo spento. In più voleva i video dentro l'app: vederli, scaricarli e caricarli. Questa voce raccoglie il lavoro fatto su quei punti; la versione non è stata alzata apposta, perché l'app dichiara 0.6.0 in `package.json`, `tauri.conf.json` e `src/core.js` mentre questo changelog si fermava a 0.4.0: la prossima versione (0.6.1 o 0.7.0) la decide Cammo, e le voci 0.5.0 e 0.6.0 restano da ricostruire dai commit.
+Cammo ha segnalato tre cose: l'app piena di errori, l'integrazione col player Android che non convinceva, e la musica che si spegneva a schermo spento. In più voleva i video dentro l'app: vederli, scaricarli e caricarli. Questa voce raccoglie il lavoro fatto su quei punti. Cammo ha scelto la 0.7.0, perché la sezione Video è un passo avanti e non solo una correzione; la versione è stata allineata in `package.json`, `tauri.conf.json`, `src-tauri/Cargo.toml` e `src/core.js`. Restano da ricostruire dai commit le voci 0.5.0 e 0.6.0, perché questo changelog si fermava a 0.4.0 mentre l'app dichiarava già 0.6.0.
 
 - **Schermo spento e background Android**: rimuovere l'app dalle recenti non mette più in pausa la musica che sta suonando; il servizio si chiude solo da fermo. La sessione Media3 ora è registrata nel servizio (`addSession`), così notifica media, lock screen e passaggio in foreground non restano affidati al caso, e i comandi che fanno suonare avviano il servizio con `startForegroundService`.
 - **Permesso notifiche**: aggiunto `POST_NOTIFICATIONS` per Android 13+, chiesto al primo play; un rifiuto non blocca la riproduzione, toglie solo i controlli in notifica.

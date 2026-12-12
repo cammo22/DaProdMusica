@@ -1,6 +1,12 @@
-# DaProd Musica 0.6.0
+# DaProd Musica 0.7.0
 
 Player Android, Windows e browser. [Download](https://github.com/cammo22/DaProdMusica/releases).
+
+## Modifiche della 0.7.0
+
+- Musica a schermo spento: rimuovere l'app dalle recenti non mette più in pausa la riproduzione, servizio foreground con sessione Media3 registrata e permesso notifiche per Android 13+.
+- Stato coerente tra app, notifica e widget: ripetizione, volume e coda salvati e ripristinati; errori del player in italiano.
+- Sezione Video: i 18 video verificati del canale @DaProdMusica dentro l'app, visione integrata, apertura su YouTube e caricamento predisposto con visibilità sempre esplicita (il caricamento vero richiede l'accesso OAuth tramite DaProd Postiz).
 
 ## Modifiche della 0.6.0
 
